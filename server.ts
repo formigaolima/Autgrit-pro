@@ -9,81 +9,121 @@ import fs from "fs";
 
 dotenv.config();
 
+const PORT = Number(process.env.PORT || 3000);
+const MAX_MESSAGE_LENGTH = 2_000;
+const MESSAGE_COOLDOWN_MS = 1_000;
+const DATABASE_UPDATE_KEYS = new Set([
+  "gpsLocation",
+  "lastServiceUnits",
+  "lastActiveServiceId",
+  "wallet",
+  "providerCompliance",
+  "receiverCompliance",
+]);
+
+function isAllowedOrigin(origin: string | undefined, allowedOrigins: Set<string>) {
+  // Requests from native clients and same-origin server-side calls may omit Origin.
+  if (!origin) return true;
+  return allowedOrigins.has(origin);
+}
+
 async function startServer() {
   const app = express();
-  app.use(express.json());
+  app.disable("x-powered-by");
+  app.use(express.json({ limit: "256kb" }));
+
+  const configuredOrigins = (process.env.ALLOWED_ORIGINS || "http://localhost:3000,http://127.0.0.1:3000")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  const allowedOrigins = new Set(configuredOrigins);
 
   const httpServer = createServer(app);
   const io = new Server(httpServer, {
     cors: {
-      origin: "*",
+      origin: (origin, callback) => {
+        if (isAllowedOrigin(origin, allowedOrigins)) return callback(null, true);
+        return callback(new Error("Origin not allowed by AUTGRIT CORS policy"));
+      },
+      methods: ["GET", "POST"],
     },
+    maxHttpBufferSize: 64 * 1024,
   });
 
-  const PORT = 3000;
-
-  // Gemini Client initialization
+  // Gemini Client initialization. Keep the API key exclusively on the server.
   let ai: GoogleGenAI | null = null;
-  try {
-    if (process.env.GEMINI_API_KEY) {
+  if (process.env.GEMINI_API_KEY) {
+    try {
       ai = new GoogleGenAI({
         apiKey: process.env.GEMINI_API_KEY,
         httpOptions: {
-          headers: {
-            'User-Agent': 'aistudio-build',
-          }
-        }
+          headers: { "User-Agent": "aistudio-build" },
+        },
       });
+    } catch (err) {
+      console.error("Failed to initialize Gemini:", err);
     }
-  } catch (err) {
-    console.error("Failed to initialize Gemini:", err);
   }
 
-  // Real-time Chat Logic
+  // Chat messages are private to the connected socket; never broadcast user content globally.
   io.on("connection", (socket) => {
     console.log("Client connected:", socket.id);
+    let lastMessageAt = 0;
+    let aiBusy = false;
 
-    socket.on("message", async (data) => {
-      const messageId = Date.now().toString() + Math.random().toString(36).substring(2, 9);
-      const timestamp = new Date().toISOString();
+    socket.on("message", async (data: unknown) => {
+      if (!data || typeof data !== "object") return;
+      const payload = data as { sender?: unknown; text?: unknown };
+      if (payload.sender !== "OPERATOR_PRO" || typeof payload.text !== "string") return;
 
-      // 1. Broadcast user message
-      const userMessage = {
-        ...data,
-        id: messageId,
-        timestamp,
-      };
-      io.emit("message", userMessage);
+      const messageText = payload.text.trim();
+      if (!messageText || messageText.length > MAX_MESSAGE_LENGTH) return;
 
-      // 2. If it's a message from the operator, trigger AI response
-      if (data.sender === 'OPERATOR_PRO' && ai) {
-        try {
-          const response = await ai.models.generateContent({
-            model: "gemini-3-flash-preview",
-            contents: data.text,
-            config: {
-              systemInstruction: "You are the AUTGRIT System AI, a high-resilience automated control interface assistant. Your tone is technical, efficient, and slightly futuristic. Assist the operator with system status, protocol information, or general inquiries about the AUTGRIT Super App (Ride-hailing, Delivery, Sober Driver, Secure Payments, Pro Resources). Keep responses relatively concise.",
-            }
-          });
+      const now = Date.now();
+      if (now - lastMessageAt < MESSAGE_COOLDOWN_MS || aiBusy) {
+        socket.emit("message_error", { code: "RATE_LIMITED", message: "Please wait before sending another message." });
+        return;
+      }
+      lastMessageAt = now;
 
-          const aiMessage = {
-            id: 'ai-' + Date.now(),
-            sender: 'SYSTEM_AI',
-            text: response.text || "PROTOCOL_ERROR: Unable to generate response.",
-            timestamp: new Date().toISOString(),
-            socketId: 'system',
-          };
-          io.emit("message", aiMessage);
-        } catch (error) {
-          console.error("Gemini Error:", error);
-          io.emit("message", {
-            id: 'err-' + Date.now(),
-            sender: 'SYSTEM_AI',
-            text: "SYSTEM_ERROR: Connection to neural relay failed. Please check GEMINI_API_KEY configuration.",
-            timestamp: new Date().toISOString(),
-            socketId: 'system',
-          });
-        }
+      socket.emit("message", {
+        id: `${now}-${Math.random().toString(36).slice(2, 9)}`,
+        sender: "OPERATOR_PRO",
+        text: messageText,
+        timestamp: new Date(now).toISOString(),
+        socketId: socket.id,
+      });
+
+      if (!ai) return;
+
+      aiBusy = true;
+      try {
+        const response = await ai.models.generateContent({
+          model: "gemini-3-flash-preview",
+          contents: messageText,
+          config: {
+            systemInstruction: "You are the AUTGRIT System AI, a high-resilience automated control interface assistant. Your tone is technical, efficient, and concise. Assist with system status, protocol information, or general inquiries about the AUTGRIT Super App. Never claim that simulated features are real.",
+          },
+        });
+
+        socket.emit("message", {
+          id: `ai-${Date.now()}`,
+          sender: "SYSTEM_AI",
+          text: response.text || "PROTOCOL_ERROR: Unable to generate response.",
+          timestamp: new Date().toISOString(),
+          socketId: "system",
+        });
+      } catch (error) {
+        console.error("Gemini Error:", error);
+        socket.emit("message", {
+          id: `err-${Date.now()}`,
+          sender: "SYSTEM_AI",
+          text: "SYSTEM_ERROR: AI service is temporarily unavailable. Check the server configuration.",
+          timestamp: new Date().toISOString(),
+          socketId: "system",
+        });
+      } finally {
+        aiBusy = false;
       }
     });
 
@@ -92,8 +132,7 @@ async function startServer() {
     });
   });
 
-  // API routes
-  app.get("/api/health", (req, res) => {
+  app.get("/api/health", (_req, res) => {
     res.json({ status: "ok", time: new Date().toISOString() });
   });
 
@@ -109,14 +148,14 @@ async function startServer() {
       console.error("Failed to read database:", e);
     }
     return {
-      wallet: { eth: "1.8492", isWalletConnected: true },
+      wallet: { eth: "0.00", isWalletConnected: false },
       rideBooking: null,
       terminalLogs: [],
-      systemStats: { load: "04.22%", uptime: "412:05:22", memory: "12.4" }
+      systemStats: { load: "04.22%", uptime: "00:00:00", memory: "0.0" },
     };
   };
 
-  const writeDatabase = (data: any) => {
+  const writeDatabase = (data: unknown) => {
     try {
       fs.writeFileSync(getDatabasePath(), JSON.stringify(data, null, 2), "utf-8");
       return true;
@@ -126,21 +165,64 @@ async function startServer() {
     }
   };
 
-  app.get("/api/database", (req, res) => {
+  app.get("/api/database", (_req, res) => {
     res.json(readDatabase());
   });
 
   app.post("/api/database/update", (req, res) => {
+    const body = req.body;
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return res.status(400).json({ error: "Expected a JSON object." });
+    }
+
+    const keys = Object.keys(body);
+    if (keys.length === 0 || keys.some((key) => !DATABASE_UPDATE_KEYS.has(key))) {
+      return res.status(400).json({ error: "Unsupported database field." });
+    }
+
+    if (Buffer.byteLength(JSON.stringify(body), "utf8") > 100 * 1024) {
+      return res.status(413).json({ error: "Database update is too large." });
+    }
+
+    const update = body as Record<string, unknown>;
+    if (update.lastActiveServiceId !== undefined &&
+        (typeof update.lastActiveServiceId !== "string" || update.lastActiveServiceId.length > 64)) {
+      return res.status(400).json({ error: "Invalid service identifier." });
+    }
+    if (update.gpsLocation !== undefined) {
+      const coords = update.gpsLocation as { lat?: unknown; lng?: unknown } | null;
+      if (!coords || typeof coords !== "object" ||
+          typeof coords.lat !== "number" || typeof coords.lng !== "number" ||
+          !Number.isFinite(coords.lat) || !Number.isFinite(coords.lng) ||
+          Math.abs(coords.lat) > 90 || Math.abs(coords.lng) > 180) {
+        return res.status(400).json({ error: "Invalid GPS coordinates." });
+      }
+    }
+    if (update.wallet !== undefined) {
+      const wallet = update.wallet as { eth?: unknown; isWalletConnected?: unknown } | null;
+      if (!wallet || typeof wallet !== "object" ||
+          typeof wallet.eth !== "string" || !/^\d+(\.\d+)?$/.test(wallet.eth) ||
+          typeof wallet.isWalletConnected !== "boolean") {
+        return res.status(400).json({ error: "Invalid wallet state." });
+      }
+    }
+
     const currentDb = readDatabase();
-    const updatedDb = { ...currentDb, ...req.body };
-    writeDatabase(updatedDb);
-    res.json(updatedDb);
+    const updatedDb = { ...currentDb, ...update };
+    if (!writeDatabase(updatedDb)) {
+      return res.status(500).json({ error: "Could not persist database update." });
+    }
+    return res.json(updatedDb);
   });
 
   app.post("/api/translate", async (req, res) => {
-    const { targetLanguage, texts } = req.body;
-    if (!targetLanguage || !texts || typeof texts !== "object") {
-      return res.status(400).json({ error: "Missing targetLanguage or texts object" });
+    const { targetLanguage, texts } = req.body || {};
+    if (typeof targetLanguage !== "string" || !/^[a-z]{2,3}(-[A-Z]{2})?$/.test(targetLanguage) ||
+        !texts || typeof texts !== "object" || Array.isArray(texts)) {
+      return res.status(400).json({ error: "Invalid targetLanguage or texts object." });
+    }
+    if (Buffer.byteLength(JSON.stringify(texts), "utf8") > 40 * 1024) {
+      return res.status(413).json({ error: "Translation request is too large." });
     }
 
     if (!ai) {
@@ -152,27 +234,28 @@ async function startServer() {
 Input JSON:
 ${JSON.stringify(texts, null, 2)}
 
-You must return a JSON object with the EXACT same keys. Only translate the values. Do not change keys. Return only the JSON.`;
+Return a JSON object with exactly the same keys. Translate values only. Return only JSON.`;
 
       const response = await ai.models.generateContent({
         model: "gemini-3.5-flash",
         contents: prompt,
         config: {
           responseMimeType: "application/json",
-          systemInstruction: "You are an expert app translator. Translate the values of the JSON dictionary into the requested target language. Keep the keys completely identical. Do not add any keys or remove any keys. Do not explain anything, just output the translated JSON object."
-        }
+          systemInstruction: "You are an expert app translator. Translate JSON values only. Preserve every key exactly and return valid JSON without explanation.",
+        },
       });
 
-      const translatedText = response.text || "{}";
-      const parsed = JSON.parse(translatedText.trim());
-      res.json({ translated: parsed });
+      const parsed = JSON.parse((response.text || "{}").trim());
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        throw new Error("Gemini returned an invalid translation object.");
+      }
+      return res.json({ translated: parsed });
     } catch (error) {
       console.error("Translation error:", error);
-      res.status(500).json({ error: "Failed to translate strings" });
+      return res.status(500).json({ error: "Failed to translate strings." });
     }
   });
 
-  // Vite middleware for development
   if (process.env.NODE_ENV !== "production") {
     const vite = await createViteServer({
       server: { middlewareMode: true },
@@ -182,13 +265,13 @@ You must return a JSON object with the EXACT same keys. Only translate the value
   } else {
     const distPath = path.join(process.cwd(), "dist");
     app.use(express.static(distPath));
-    app.get("*", (req, res) => {
+    app.get("*", (_req, res) => {
       res.sendFile(path.join(distPath, "index.html"));
     });
   }
 
   httpServer.listen(PORT, "0.0.0.0", () => {
-    console.log(`Server running on http://localhost:${PORT}`);
+    console.log(`Server running on port ${PORT}`);
   });
 }
 
