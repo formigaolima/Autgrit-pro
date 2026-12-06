@@ -1,23 +1,30 @@
 # Gemini Setup & Configuration
 
-This project is configured to use Gemini AI for intelligent features.
+The project uses the Google GenAI SDK from the Express server. The API key must remain server-side.
 
-## Setup Instructions
+## Setup
 
-1. **Install Dependencies**: 
+1. Install dependencies:
    ```bash
-   npm install
+   npm ci
    ```
-2. **Configure API Key**:
-   Set the `GEMINI_API_KEY` value in your environment or `.env.local` file.
-   In AI Studio, this is managed via the Secrets panel.
-3. **Run the Application**:
+2. Set `GEMINI_API_KEY` in the hosting provider's secret store. Never commit a real key.
+3. Set `ALLOWED_ORIGINS` to the exact browser origin(s) that host the frontend, separated by commas.
+4. Start locally:
    ```bash
    npm run dev
    ```
 
-## Development Context
+## Model configuration currently used
 
-- The Gemini API key is kept server-side in `server.ts`.
-- All AI interactions must pass through the Express proxy to ensure security and key protection.
-- Default Model: `gemini-1.5-flash`.
+- Chat assistant: `gemini-3-flash-preview` (preview model; monitor lifecycle and availability).
+- UI translation: `gemini-3.5-flash` (stable model).
+
+Google's model catalogue changes over time. Before changing model IDs, verify the current official catalogue and test the exact model against the project's API key and quota.
+
+## Security notes
+
+- Keep `GEMINI_API_KEY` exclusively on the server.
+- Do not expose AI calls directly from browser code.
+- CORS origin allowlisting is not user authentication. Before public production launch, protect database writes and AI usage with a real authentication/authorization layer and server-side rate limits shared across clients.
+- Configure `ALLOWED_ORIGINS` for the deployed frontend; the example file only includes localhost origins.
