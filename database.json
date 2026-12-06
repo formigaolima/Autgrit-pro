@@ -1,7 +1,7 @@
 {
   "wallet": {
-    "eth": "1.8492",
-    "isWalletConnected": true
+    "eth": "0.00",
+    "isWalletConnected": false
   },
   "rideBooking": null,
   "terminalLogs": [
