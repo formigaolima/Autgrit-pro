@@ -208,8 +208,9 @@ export default function App() {
         lat: lat + offsetLat,
         lng: lng + offsetLng,
         distance: distanceKm.toFixed(3),
-        status: 'OPERATIONAL',
-        reliability: (95 + Math.random() * 5).toFixed(1) + '%'
+        status: 'SIMULATED',
+        isSimulated: true,
+        reliability: 'DEMO DATA'
       };
     });
   };
@@ -230,7 +231,7 @@ export default function App() {
       setIsSyncingGps(false);
       
       const serviceTitle = service.titleKey ? t(service.titleKey) : service.title;
-      addAlert('success', 'GPS_ALIGNED', `Perimeter scan finalized: ${units.length} units spotted near Lat: ${latitude.toFixed(4)}, Lng: ${longitude.toFixed(4)}.`);
+      addAlert('operation', 'DEMO_UNITS_ONLY', 'Device location acquired. Nearby provider markers are simulated placeholders; no live provider network is connected yet.');
       
       try {
         await fetch('/api/database/update', {
@@ -247,32 +248,12 @@ export default function App() {
       }
     };
 
-    const handleError = async () => {
-      // Default / fallback coordinates (São Paulo center) to assure perfect operational status
-      const latitude = -23.5505;
-      const longitude = -46.6333;
-      const coords = { lat: latitude, lng: longitude };
-      setUserCoords(coords);
-      
-      const units = generateNearUnitsForService(service, latitude, longitude);
-      setNearUnits(units);
+    const handleError = () => {
+      // Never substitute a fabricated city/location when permission is denied or GPS fails.
+      setUserCoords(null);
+      setNearUnits([]);
       setIsSyncingGps(false);
-      
-      addAlert('security', 'GEO_LOCK_SIMULATED', `Manual geographic lookup activated. Dynamic boundary calibrated.`);
-      
-      try {
-        await fetch('/api/database/update', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            gpsLocation: coords,
-            lastServiceUnits: units,
-            lastActiveServiceId: service.id
-          })
-        });
-      } catch (err) {
-        console.error("Failed to commit fallback GPS mapping:", err);
-      }
+      addAlert('security', 'GPS_UNAVAILABLE', 'Location permission is unavailable. No location or nearby providers have been assumed.');
     };
 
     if (navigator.geolocation) {
