@@ -310,10 +310,9 @@ export default function App() {
         const res = await fetch('/api/database');
         if (res.ok) {
           const dbData = await res.json();
-          if (dbData.wallet) {
-            setWalletBalance({ eth: dbData.wallet.eth });
-            setIsWalletConnected(dbData.wallet.isWalletConnected);
-          }
+          // No wallet provider is integrated yet: persisted demo balances are never treated as real funds.
+          setWalletBalance({ eth: '0.00' });
+          setIsWalletConnected(false);
           if (dbData.systemStats) {
             setStats(prev => ({ ...prev, ...dbData.systemStats }));
           }
@@ -332,21 +331,10 @@ export default function App() {
   }, []);
 
   const initWalletHandshake = async () => {
-    const newEth = (1.5 + Math.random()).toFixed(4);
-    setIsWalletConnected(true);
-    setWalletBalance({ eth: newEth });
-
-    try {
-      await fetch('/api/database/update', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          wallet: { eth: newEth, isWalletConnected: true }
-        })
-      });
-    } catch (err) {
-      console.error("Failed to commit wallet to database:", err);
-    }
+    // A real wallet adapter is not configured. Do not invent a balance or claim a connection.
+    setIsWalletConnected(false);
+    setWalletBalance({ eth: '0.00' });
+    addAlert('security', 'WALLET_DEMO_ONLY', 'Real wallet integration is not configured. No funds are connected or available in this demo.');
   };
 
   useEffect(() => {
@@ -391,38 +379,12 @@ export default function App() {
   };
 
   const executeTransaction = () => {
-    setPaymentStep('processing');
-    setTimeout(async () => {
-      const fee = 0.0012;
-      const current = parseFloat(walletBalance.eth);
-      if (current >= fee) {
-        const nextEth = (current - fee).toFixed(4);
-        setWalletBalance({ eth: nextEth });
-        setPaymentStep('success');
-        addAlert('success', 'TRANSACTION_MINED', `Fee of 0.0012 ETH confirmed. Access granted.`);
-
-        try {
-          await fetch('/api/database/update', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              wallet: { eth: nextEth, isWalletConnected: true }
-            })
-          });
-        } catch (err) {
-          console.error("Failed to commit wallet to database on tx:", err);
-        }
-
-        setTimeout(() => {
-          setPaymentStep('idle');
-          if (pendingService) setActiveModule(pendingService.id);
-          setPendingService(null);
-        }, 1500);
-      } else {
-        alert('INSUFFICIENT_LIQUIDITY');
-        setPaymentStep('idle');
-      }
-    }, 2000);
+    // Payment execution is intentionally blocked until a real wallet/payment provider is integrated.
+    setPaymentStep('idle');
+    setIsWalletConnected(false);
+    setWalletBalance({ eth: '0.00' });
+    addAlert('security', 'PAYMENTS_NOT_CONFIGURED', 'No transaction was sent. Configure and verify a real payment provider before enabling payments.');
+    setPendingService(null);
   };
 
   return (
