@@ -71,7 +71,7 @@ export const ChatWidget: React.FC = () => {
         {
           id: 'welcome',
           sender: 'SYSTEM_AI',
-          text: 'Establishing secure communication channel... Authentication verified. How can I assist your operation today?',
+          text: 'Demo communication channel initialized. This chat is not authenticated and does not have access to live system telemetry.',
           timestamp: new Date().toISOString(),
           isMe: false,
         },
@@ -125,22 +125,22 @@ export const ChatWidget: React.FC = () => {
         setIsTyping(false);
 
         const lowerText = textToSend.toLowerCase();
-        let aiText = "AUTGRIT_AI: Request received. Running local telemetry compilation... Local system cache reports full functional parameters.";
+        let aiText = "AUTGRIT_AI DEMO: Request received. This response is simulated and is not connected to live system telemetry.";
 
         if (lowerText.includes('hardware') || lowerText.includes('server') || lowerText.includes('status')) {
-          aiText = "SYSTEM_STATUS: Central cluster is nominal. Memory mapping active. Access points are secure under SHA-512/RSA-4096 protocols.";
+          aiText = "SYSTEM_STATUS DEMO: No live cluster, memory, or security telemetry is connected in this preview.";
         } else if (lowerText.includes('money') || lowerText.includes('wallet') || lowerText.includes('eth') || lowerText.includes('balance')) {
-          aiText = "VAULT_SYNCHRONIZER: Crypto ledger status is active. Real-time Ethereum consensus is synchronized at 0x71...F23A. System fee is set to standard 0.0012 ETH.";
+          aiText = "VAULT DEMO: No wallet is connected and no blockchain balance or transaction has been verified.";
         } else if (lowerText.includes('ride') || lowerText.includes('taxi') || lowerText.includes('sober') || lowerText.includes('driver')) {
-          aiText = "GEOLOCATION_SYSTEM: GPS routing and topology map loaded. Nearest autonomous pilot/vehicle unit is within response proximity (estimated 4.2 minutes).";
+          aiText = "GEOLOCATION DEMO: Live provider availability and arrival times are not connected in this preview.";
         } else if (lowerText.includes('help') || lowerText.includes('menu')) {
           aiText = "GRID_HELP: Operational controls are bound to: #services (Core Node), #professional (Pro Network), #overview (Resource Logs). To trigger actions, access the interactive components in the dashboard.";
         } else {
           const defaults = [
-            "SYSTEM_AI: Request mapped. Real-time server sockets are offline (Local-Loopback Active). System operations are unaffected and fully secured.",
-            "AUTGRIT_AI: Command understood. Processing local data files... Everything is running stable locally.",
-            "GRID_COMMS: Checking decentralized blockchain registers... Local copy of ledger validated.",
-            "OPERATIONAL_LOG: Node access is active with Level-0 credentials. How else can I assist with local modules?"
+            "SYSTEM_AI DEMO: Request received. This preview does not verify server security or operational status.",
+            "AUTGRIT_AI DEMO: Command received. No live operational data has been checked.",
+            "GRID_COMMS DEMO: Blockchain registers are not connected or validated.",
+            "OPERATIONAL_LOG DEMO: No authenticated node session is active. How else can I help with this preview?"
           ];
           aiText = defaults[Math.floor(Math.random() * defaults.length)];
         }
@@ -179,7 +179,7 @@ export const ChatWidget: React.FC = () => {
                   <h3 className="text-[10px] font-bold text-foreground uppercase tracking-widest m-0">Grid_Comms_Link</h3>
                   <div className="flex items-center gap-1.5">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                    <span className="text-[8px] text-slate-400 uppercase tracking-tighter">Secure. Encrypted.</span>
+                    <span className="text-[8px] text-slate-400 uppercase tracking-tighter">DEMO • NOT AUTHENTICATED</span>
                   </div>
                 </div>
               </div>
