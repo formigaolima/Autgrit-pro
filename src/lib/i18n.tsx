@@ -4,8 +4,8 @@ import React, { createContext, useContext, useState, useEffect } from "react";
 // These serve as the default (English) translations and as keys for target translations.
 export const defaultTranslations = {
   // Navigation & Slogans
-  app_title: "AUTGRIT",
-  app_subtitle: "High-Resilience Automated Control Interface",
+  app_title: "AUTGRIT PRO",
+  app_subtitle: "HUMAN OS — Intelligent Operating Core",
   system_load: "System Load",
   uptime: "Uptime",
   protocol: "Protocol",
@@ -125,7 +125,7 @@ export const defaultTranslations = {
 // Built-in translations for Italian (it) and Portuguese (pt) to avoid initial server load
 const builtInTranslations: Record<string, Partial<typeof defaultTranslations>> = {
   it: {
-    app_subtitle: "Interfaccia di Controllo Automatizzata ad Alta Resilienza",
+    app_subtitle: "HUMAN OS — Nucleo Operativo Intelligente",
     system_load: "Carico di Sistema",
     uptime: "Tempo di attività",
     protocol: "Protocollo",
@@ -223,7 +223,7 @@ const builtInTranslations: Record<string, Partial<typeof defaultTranslations>> =
     handshake_ok: "Connessione completata. Accesso al nodo concesso."
   },
   pt: {
-    app_subtitle: "Interface de Controle Automatizada de Alta Resiliência",
+    app_subtitle: "HUMAN OS — Núcleo Operacional Inteligente",
     system_load: "Carga do Sistema",
     uptime: "Tempo de atividade",
     protocol: "Protocolo",
