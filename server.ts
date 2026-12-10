@@ -209,6 +209,11 @@ async function startServer() {
   });
 
   app.post("/api/database/update", (req, res) => {
+    // This JSON-file store has no user authentication or per-user authorization.
+    // Disable writes in production until a real authenticated persistence layer is connected.
+    if (process.env.NODE_ENV === "production") {
+      return res.status(503).json({ error: "Persistent writes are disabled until authenticated storage is configured." });
+    }
     const body = req.body;
     if (!body || typeof body !== "object" || Array.isArray(body)) {
       return res.status(400).json({ error: "Expected a JSON object." });
