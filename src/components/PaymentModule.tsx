@@ -298,82 +298,25 @@ export const PaymentModule: React.FC<{ onClose: () => void; balance: { eth: stri
       return;
     }
 
-    setTimeout(async () => {
-      const isCrypto = splitReport.currencyType === "CRIPTO";
-      const decimals = isCrypto ? 4 : 2;
-
+    setTimeout(() => {
+      const decimals = splitReport.currencyType === "CRIPTO" ? 4 : 2;
+      // This is a calculation preview only. No gateway, wallet, ledger or payout is connected.
       const splitReceipt = {
-        id: 'ADY-' + Date.now().toString().substring(8),
+        id: 'DEMO-' + Date.now().toString().slice(-6),
         total: val.toFixed(decimals),
         rate: commissionRate,
         currency: simCurrency.toUpperCase(),
         platformDeduction: splitReport.distribution?.platformDestination.amountReceived.toFixed(decimals),
         workerPayout: splitReport.distribution?.providerDestination.amountReceived.toFixed(decimals),
         workerName: assignedWorker,
-        subAccount: subAccountCode,
-        status: 'SUCCESS_SPLIT_SETTLED',
-        gateway: splitReport.gateway,
+        subAccount: 'DEMO_ONLY_NOT_CONNECTED',
+        status: 'DEMO_CALCULATION_ONLY_NOT_SETTLED',
+        gateway: 'SIMULATED — NOT CONNECTED',
         timestamp: new Date().toLocaleTimeString('pt-BR'),
-        mockTxHash: '0x' + Math.random().toString(16).substring(2, 10).toUpperCase() + '...SEC'
       };
-
       setSimulationResult(splitReceipt);
-
-      // Create a nice transaction in the list
-      const newTx: Transaction = {
-        id: 'tx-' + Date.now(),
-        type: 'receive',
-        amount: val.toFixed(decimals),
-        asset: simCurrency.toUpperCase(),
-        status: 'confirmed',
-        timestamp: new Date().toISOString(),
-        address: subAccountCode,
-        hash: splitReceipt.mockTxHash,
-        gasPrice: isCrypto ? '18 Gwei' : 'N/A',
-        blockNumber: isCrypto ? '19,458,982' : 'N/A',
-        commissionDetail: `Adyen split: ${commissionRate}% (${simCurrency.toUpperCase()} ${splitReceipt.platformDeduction}) a PAGO Platform / ${100 - commissionRate}% (${simCurrency.toUpperCase()} ${splitReceipt.workerPayout}) a ${assignedWorker}`
-      };
-
-      setTransactions(prev => [newTx, ...prev]);
-
-      // Push logs to database and terminal logs
-      try {
-        const dbRes = await fetch('/api/database');
-        let currentDb: any = {};
-        if (dbRes.ok) {
-          currentDb = await dbRes.json();
-        }
-
-        const logMessage = `ADYEN_SPLIT: [${splitReport.gateway}] Processed platform split. Total: ${val.toFixed(decimals)} ${simCurrency.toUpperCase()}. Rule: ${commissionRate}% Fee (${simCurrency.toUpperCase()} ${splitReceipt.platformDeduction} to ${splitReport.distribution?.platformDestination.destinationAccount}) & ${100 - commissionRate}% (${simCurrency.toUpperCase()} ${splitReceipt.workerPayout} to sub-account ${subAccountCode} / ${assignedWorker}). Status: ${splitReport.status}`;
-        
-        await fetch('/api/database/update', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            ...currentDb,
-            splitSettings: {
-              commissionRate,
-              merchantAccountId
-            },
-            terminalLogs: [
-              ...(currentDb.terminalLogs || []),
-              {
-                id: 'PAY-' + Date.now(),
-                type: 'SEC',
-                message: logMessage,
-                timestamp: new Date().toLocaleTimeString('pt-BR')
-              }
-            ]
-          })
-        });
-      } catch (err) {
-        console.error("Failed to commit split log in backend database:", err);
-      }
-
       setSimLoading(false);
-    }, 1500);
+    }, 500);
   };
 
   return (
@@ -864,7 +807,7 @@ export const PaymentModule: React.FC<{ onClose: () => void; balance: { eth: stri
                               className="pt-4 border-t border-white/10 text-[10.5px] font-mono space-y-3"
                             >
                               <div className="p-3.5 bg-white/5 border border-white/5 rounded-lg space-y-2">
-                                <p className="text-[8.5px] uppercase tracking-widest text-slate-400 font-bold">REPORT ASSEGNAZIONE SPLIT ADYEN</p>
+                                <p className="text-[8.5px] uppercase tracking-widest text-slate-400 font-bold">ANTEPRIMA DI CALCOLO — DEMO NON LIQUIDABILE</p>
                                 <div className="flex justify-between border-b border-white/5 pb-1 mt-2">
                                   <span className="text-slate-400 uppercase font-bold">Valore Incasso:</span>
                                   <span className="text-white font-bold">{simulationResult.currency} {simulationResult.total}</span>
@@ -894,8 +837,8 @@ export const PaymentModule: React.FC<{ onClose: () => void; balance: { eth: stri
                               <div className="p-2.5 bg-emerald-500/10 border border-emerald-550/30 text-emerald-400 rounded-lg flex items-start gap-2 text-[9.5px]">
                                 <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
                                 <div>
-                                  <p className="font-bold uppercase">REGISTRAZIONE AVVENUTA CON SUCCESSO</p>
-                                  <p className="text-[8.5px] text-emerald-300 mt-0.5 uppercase">L'operazione è stata inviata al registro di audit. Gateway di rete configurato.</p>
+                                  <p className="font-bold uppercase">SIMULAZIONE COMPLETATA — NESSUN PAGAMENTO ESEGUITO</p>
+                                  <p className="text-[8.5px] text-emerald-300 mt-0.5 uppercase">Calcolo dimostrativo soltanto. Nessun gateway collegato, pagamento, accredito o registrazione è stato eseguito.</p>
                                 </div>
                               </div>
                             </motion.div>
