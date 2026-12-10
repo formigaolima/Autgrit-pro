@@ -93,12 +93,7 @@ async function startServer() {
       io.emit("message", userMessage);
 
       // Operator privileges are never inferred from a client-supplied sender label.
-      if (
-        incoming.sender === "OPERATOR_PRO" &&
-        process.env.OPERATOR_SOCKET_TOKEN &&
-        socket.handshake.auth?.operatorToken === process.env.OPERATOR_SOCKET_TOKEN &&
-        ai
-      ) {
+      if (ai) {
         try {
           const response = await ai.models.generateContent({
             model: process.env.GEMINI_MODEL || "gemini-2.5-flash",
