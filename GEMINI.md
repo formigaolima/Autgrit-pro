@@ -28,3 +28,15 @@ Google's model catalogue changes over time. Before changing model IDs, verify th
 - Do not expose AI calls directly from browser code.
 - CORS origin allowlisting is not user authentication. Before public production launch, protect database writes and AI usage with a real authentication/authorization layer and server-side rate limits shared across clients.
 - Configure `ALLOWED_ORIGINS` for the deployed frontend; the example file only includes localhost origins.
+
+
+## Production readiness and data handling
+
+- The JSON file store is a demo persistence mechanism, not a production database.
+- Public database reads return only non-sensitive demo status fields; identity/compliance records and precise GPS are not exposed by that endpoint.
+- Database writes are disabled when `NODE_ENV=production`. Do not enable public writes until real user authentication, per-user authorization, audit logging, and a managed database are implemented.
+- Browser API requests must originate from an exact `ALLOWED_ORIGINS` entry. This is a browser boundary, not a substitute for authentication.
+- GPS coordinates and simulated nearby-provider markers are kept in client memory and are not persisted by the demo.
+- Wallet balances and payment execution remain disabled until a wallet/payment provider is integrated and independently verified.
+- Translation requests are size-limited and validated; Gemini output must preserve the requested dictionary keys.
+- Set `GEMINI_CHAT_MODEL` and `GEMINI_TRANSLATION_MODEL` only after verifying the model IDs in Google's current model catalogue and testing with the deployed API key.
