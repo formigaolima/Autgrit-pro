@@ -1,6 +1,6 @@
 {
-  "name": "AUTGRIT — Global AI Super App",
-  "description": "AI-driven Super App offering Ride-Hailing, Delivery, Physical/Digital Services, and Sober Driver, featuring AI security and crypto payments.",
+  "name": "AUTGRIT PRO — HUMAN OS",
+  "description": "One unified AUTGRIT PRO platform with HUMAN OS as its intelligent core, including mobility, delivery, marketplace, services, AI and specialized modules. Prototype status: some integrations are simulated or not yet connected.",
   "requestFramePermissions": [
     "geolocation"
   ],
