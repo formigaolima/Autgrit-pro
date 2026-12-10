@@ -36,7 +36,7 @@ function ChangeView({ center }: { center: [number, number] }) {
 }
 
 export const DeliveryModule: React.FC<{ onClose: () => void }> = ({ onClose }) => {
-  const [center, setCenter] = useState<[number, number]>([-23.5505, -46.6333]); // Default São Paulo
+  const [center, setCenter] = useState<[number, number]>([0, 0]); // Default São Paulo
   const [loading, setLoading] = useState(true);
   const [units, setUnits] = useState<LogisticsUnit[]>([]);
   const [roleMode, setRoleMode] = useState<'cliente' | 'lavoratore'>('cliente');
@@ -50,21 +50,16 @@ export const DeliveryModule: React.FC<{ onClose: () => void }> = ({ onClose }) =
       const userPos: [number, number] = [latitude, longitude];
       setCenter(userPos);
       setUnits([
-        { id: 'TRK-01', position: [latitude + 0.002, longitude + 0.002], rotation: 90, label: 'UNIT_OMEGA_DELIVERY', load: 'HIGH_PRIORITY_CARGO', eta: '12m' },
-        { id: 'TRK-02', position: [latitude - 0.003, longitude + 0.005], rotation: 180, label: 'PARCEL_NODE_B', load: 'PHARMACEUTICALS', eta: '4m' },
-        { id: 'TRK-03', position: [latitude + 0.004, longitude - 0.003], rotation: 45, label: 'HEAVY_RELAY_04', load: 'URBAN_SUPPLY', eta: '22m' },
+        { id: 'TRK-01', position: [latitude + 0.002, longitude + 0.002], rotation: 90, label: 'DEMO_UNIT_OMEGA', load: 'HIGH_PRIORITY_CARGO', eta: '12m' },
+        { id: 'TRK-02', position: [latitude - 0.003, longitude + 0.005], rotation: 180, label: 'DEMO_PARCEL_NODE_B', load: 'PHARMACEUTICALS', eta: '4m' },
+        { id: 'TRK-03', position: [latitude + 0.004, longitude - 0.003], rotation: 45, label: 'DEMO_HEAVY_RELAY_04', load: 'URBAN_SUPPLY', eta: '22m' },
       ]);
       setLoading(false);
     };
 
     const handleErr = () => {
-      const defaultCenter: [number, number] = [-23.5505, -46.6333];
-      setCenter(defaultCenter);
-      setUnits([
-        { id: 'TRK-01', position: [defaultCenter[0] + 0.002, defaultCenter[1] + 0.002], rotation: 90, label: 'UNIT_OMEGA_DELIVERY', load: 'HIGH_PRIORITY_CARGO', eta: '12m' },
-        { id: 'TRK-02', position: [defaultCenter[0] - 0.003, defaultCenter[1] + 0.005], rotation: 180, label: 'PARCEL_NODE_B', load: 'PHARMACEUTICALS', eta: '4m' },
-        { id: 'TRK-03', position: [defaultCenter[0] + 0.004, defaultCenter[1] - 0.003], rotation: 45, label: 'HEAVY_RELAY_04', load: 'URBAN_SUPPLY', eta: '22m' },
-      ]);
+      // Do not substitute a fabricated city or simulated fleet when location is unavailable.
+      setUnits([]);
       setLoading(false);
     };
 
@@ -105,7 +100,7 @@ export const DeliveryModule: React.FC<{ onClose: () => void }> = ({ onClose }) =
             <Truck className="w-5 h-5 text-primary" />
             Logistics_Deployment_Grid
           </h2>
-          <p className="text-[10px] text-slate-400 uppercase tracking-widest mt-1 font-bold">Global cargo routing & unit monitoring</p>
+          <p className="text-[10px] text-slate-400 uppercase tracking-widest mt-1 font-bold">DEMO MODE — no live courier network is connected</p>
         </div>
         <button onClick={onClose} className="w-10 h-10 border border-slate-100 flex items-center justify-center hover:bg-slate-50 transition-colors rounded-lg">
           <X className="w-5 h-5 text-slate-400 font-bold" />
