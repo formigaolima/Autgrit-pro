@@ -232,19 +232,7 @@ export default function App() {
       const serviceTitle = service.titleKey ? t(service.titleKey) : service.title;
       addAlert('success', 'GPS_ALIGNED', `Perimeter scan finalized: ${units.length} units spotted near Lat: ${latitude.toFixed(4)}, Lng: ${longitude.toFixed(4)}.`);
       
-      try {
-        await fetch('/api/database/update', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            gpsLocation: coords,
-            lastServiceUnits: units,
-            lastActiveServiceId: service.id
-          })
-        });
-      } catch (err) {
-        console.error("Failed to commit GPS alignment to DB:", err);
-      }
+      // Location is kept in memory only; persistent tracking requires explicit consent and a real dispatch backend.
     };
 
     const handleError = async () => {
