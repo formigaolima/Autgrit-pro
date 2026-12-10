@@ -169,104 +169,34 @@ export default function App() {
   const [providerCompliance, setProviderCompliance] = useState<any | null>(null);
   const [receiverCompliance, setReceiverCompliance] = useState<any | null>(null);
   
-  // Dynamic stats
-  const [stats, setStats] = useState({
-    load: '04.22%',
-    uptime: '412:05:22',
-    memory: '12.4'
-  });
-
-  // Generate 4-5 near units/personas tailored SPECIFICALLY to that service!
-  const generateNearUnitsForService = (service: any, lat: number, lng: number) => {
-    const prefix = service.id.toUpperCase();
-    const mockNames = {
-      ride: ['Corsa Privata #0x12', 'Tesla S - Casey L.', 'Lucid Air - Robin K.', 'Rivian R1S - Jordan P.'],
-      delivery: ['Mini Drone Delivery #A4', 'Cargo E-Bike Delta', 'Unit 0x99 Carrier', 'Autonomous Trike Beta'],
-      sober: ['SafeReturn Pilot Dan', 'SecureDrive Operator Maria', 'Driver Carlos', 'Tactical Companion Ana'],
-      physical: ['Electric Guru Felix', 'Sanitation Unit Alpha', 'Mechanical Relay Hector', 'Locksmith Node 09'],
-      digital: ['Smart-Contract Oracle', 'Varanelli FullStack Node', 'AG-Neural Modeler Kyra', 'CyberSec Penetrator'],
-      marketplace: ['Hardware Sourcing Hub 02', 'Secure Wearable Vault', 'Hardware Enclave Alpha', 'Telemetry Merchant'],
-      payment: ['P2P Collateral Rebalancer', 'Uniswap Gateway Delta', 'USDT Instant Liquidity', 'Tactical Swap Engine'],
-      health: ['Med-Link Drone Omega', 'Mobile Trauma Uplink 3', 'Pharma Courier Relay-X', 'Bio-Telemetry Monitor'],
-      education: ['Knowledge Matrix Relay', 'Ed-Chain Node #45', 'Skill Certifier Oracle', 'Algonquin Mentor-Node'],
-      aviation: ['eVTOL Alpha-Copter #01', 'Captain Sarah Jenkins (Pilot)', 'Gulfstream G650 - JetAir', 'eVTOL Beta-Copter #05', 'First Officer Lucas B.'],
-      marine: ['Azimut Yacht - Captain Leo', 'Sailing Vessel Delta', 'Capitão Marco Rossi (Sailor)', 'Amphibious Patrol Quad', 'Sea-Line Cruiser - Anna S.']
-    };
-
-    const names = mockNames[service.id as keyof typeof mockNames] || [
-      `${prefix}_UNIT_ALPHA`, `${prefix}_UNIT_BETA`, `${prefix}_UNIT_GAMMA`, `${prefix}_UNIT_DELTA`
-    ];
-
-    return names.map((name, i) => {
-      // Small offset to simulate units within close range
-      const offsetLat = (Math.random() - 0.5) * 0.006;
-      const offsetLng = (Math.random() - 0.5) * 0.006;
-      const distanceKm = Math.sqrt(offsetLat * offsetLat + offsetLng * offsetLng) * 111.32; // Approx distance in km
-      return {
-        id: `${service.id}-${i}`,
-        name,
-        lat: lat + offsetLat,
-        lng: lng + offsetLng,
-        distance: distanceKm.toFixed(3),
-        status: 'OPERATIONAL',
-        reliability: (95 + Math.random() * 5).toFixed(1) + '%'
-      };
-    });
-  };
+  // Live metrics are unavailable until a real monitoring provider is connected.
+  const [stats, setStats] = useState({ load: '—', uptime: '—', memory: '—' });
 
   const triggerGpsSync = (service: any) => {
     setIsSyncingGps(true);
     setActiveRadarService(service);
     setShowRadarAlert(true);
-    addAlert('operation', 'GPS_AUTO_ACQUIRE', 'Securing automatic telemetry handshake & perimeter scan...');
+    addAlert('operation', 'GPS_AUTO_ACQUIRE', 'Requesting device location. Nearby providers require a real dispatch service.');
 
-    const handleSuccess = async (position: any) => {
+    const handleSuccess = (position: GeolocationPosition) => {
       const { latitude, longitude } = position.coords;
-      const coords = { lat: latitude, lng: longitude };
-      setUserCoords(coords);
-      
-      const units = generateNearUnitsForService(service, latitude, longitude);
-      setNearUnits(units);
+      setUserCoords({ lat: latitude, lng: longitude });
+      setNearUnits([]);
       setIsSyncingGps(false);
-      
-      const serviceTitle = service.titleKey ? t(service.titleKey) : service.title;
-      addAlert('success', 'GPS_ALIGNED', `Perimeter scan finalized: ${units.length} units spotted near Lat: ${latitude.toFixed(4)}, Lng: ${longitude.toFixed(4)}.`);
-      
-      // Location is kept in memory only; persistent tracking requires explicit consent and a real dispatch backend.
+      addAlert('success', 'GPS_ALIGNED', `Device location acquired: ${latitude.toFixed(4)}, ${longitude.toFixed(4)}. Provider discovery is not connected yet.`);
     };
 
-    const handleError = async () => {
-      // Default / fallback coordinates (São Paulo center) to assure perfect operational status
-      const latitude = -23.5505;
-      const longitude = -46.6333;
-      const coords = { lat: latitude, lng: longitude };
-      setUserCoords(coords);
-      
-      const units = generateNearUnitsForService(service, latitude, longitude);
-      setNearUnits(units);
+    const handleError = () => {
+      setUserCoords(null);
+      setNearUnits([]);
       setIsSyncingGps(false);
-      
-      addAlert('security', 'GEO_LOCK_SIMULATED', `Manual geographic lookup activated. Dynamic boundary calibrated.`);
-      
-      try {
-        await fetch('/api/database/update', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            gpsLocation: coords,
-            lastServiceUnits: units,
-            lastActiveServiceId: service.id
-          })
-        });
-      } catch (err) {
-        console.error("Failed to commit fallback GPS mapping:", err);
-      }
+      addAlert('security', 'GPS_UNAVAILABLE', 'Location permission or GPS is unavailable. No fallback location or provider positions will be fabricated.');
     };
 
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(handleSuccess, handleError, {
         enableHighAccuracy: true,
-        timeout: 5000,
+        timeout: 10000,
         maximumAge: 0
       });
     } else {
@@ -278,18 +208,6 @@ export default function App() {
     const handleScroll = () => setScrolled(window.scrollY > 50);
     window.addEventListener('scroll', handleScroll);
     return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
-
-  // Simulation of dynamic data
-  useEffect(() => {
-    const interval = setInterval(() => {
-        setStats(prev => ({
-            ...prev,
-            load: `${(4.1 + Math.random() * 0.25).toFixed(2)}%`,
-            memory: (12.3 + Math.random() * 0.3).toFixed(1)
-        }));
-    }, 3000);
-    return () => clearInterval(interval);
   }, []);
 
   useEffect(() => {
@@ -319,22 +237,10 @@ export default function App() {
     loadDb();
   }, []);
 
-  const initWalletHandshake = async () => {
-    const newEth = (1.5 + Math.random()).toFixed(4);
-    setIsWalletConnected(true);
-    setWalletBalance({ eth: newEth });
-
-    try {
-      await fetch('/api/database/update', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          wallet: { eth: newEth, isWalletConnected: true }
-        })
-      });
-    } catch (err) {
-      console.error("Failed to commit wallet to database:", err);
-    }
+  const initWalletHandshake = () => {
+    setIsWalletConnected(false);
+    setWalletBalance({ eth: '0.00' });
+    addAlert('security', 'WALLET_NOT_CONNECTED', 'Wallet integration is not configured. No balance or connection has been simulated.');
   };
 
   useEffect(() => {
@@ -379,38 +285,8 @@ export default function App() {
   };
 
   const executeTransaction = () => {
-    setPaymentStep('processing');
-    setTimeout(async () => {
-      const fee = 0.0012;
-      const current = parseFloat(walletBalance.eth);
-      if (current >= fee) {
-        const nextEth = (current - fee).toFixed(4);
-        setWalletBalance({ eth: nextEth });
-        setPaymentStep('success');
-        addAlert('success', 'TRANSACTION_MINED', `Fee of 0.0012 ETH confirmed. Access granted.`);
-
-        try {
-          await fetch('/api/database/update', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              wallet: { eth: nextEth, isWalletConnected: true }
-            })
-          });
-        } catch (err) {
-          console.error("Failed to commit wallet to database on tx:", err);
-        }
-
-        setTimeout(() => {
-          setPaymentStep('idle');
-          if (pendingService) setActiveModule(pendingService.id);
-          setPendingService(null);
-        }, 1500);
-      } else {
-        alert('INSUFFICIENT_LIQUIDITY');
-        setPaymentStep('idle');
-      }
-    }, 2000);
+    setPaymentStep('idle');
+    addAlert('security', 'PAYMENT_PROVIDER_REQUIRED', 'No transaction was sent. A real wallet signature and payment provider must be integrated first.');
   };
 
   return (
