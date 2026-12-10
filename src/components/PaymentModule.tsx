@@ -32,7 +32,7 @@ interface Transaction {
   type: 'send' | 'receive' | 'dividend';
   amount: string;
   asset: string;
-  status: 'confirmed' | 'pending' | 'failed';
+  status: 'confirmed' | 'pending' | 'failed' | 'demo';
   timestamp: string;
   address: string;
   hash: string;
@@ -42,13 +42,14 @@ interface Transaction {
 }
 
 // Global baseline history log which builds upon custom user splits
-const BASE_HISTORY: Transaction[] = [
+const BASE_HISTORY: Transaction[] = []; /* Historical entries below were placeholders, not verified transactions. */
+/* const LEGACY_DEMO_HISTORY: Transaction[] = [
   { 
     id: 'tx1', 
     type: 'send', 
     amount: '0.045', 
     asset: 'ETH', 
-    status: 'confirmed', 
+    status: 'demo', 
     timestamp: '2026-06-12T14:22:00Z', 
     address: '0x71...F23A',
     hash: '0x8f2...e4a1',
@@ -73,14 +74,14 @@ const BASE_HISTORY: Transaction[] = [
     type: 'send', 
     amount: '0.005', 
     asset: 'BTC', 
-    status: 'pending', 
+    status: 'demo', 
     timestamp: '2026-06-12T23:55:00Z', 
     address: 'bc1q...x9p2',
     hash: '0x1a2...f5d6',
     gasPrice: 'N/A',
     blockNumber: 'Pending'
   },
-];
+]; */
 
 // Configurazione della Cerca Centrale (HQ)
 const HQ_COORDINATES = {
@@ -91,7 +92,7 @@ const HQ_COORDINATES = {
 
 // CONFIGURAZIONE CONTO PIATTAFORMA (Ricezione Percentuali/Royalty)
 const PLATFORM_WALLET_CONFIG = {
-  accountId: "5229434580617780", // Il tuo conto per lo split delle transazioni
+  accountId: "NOT_CONFIGURED", // Configure the real merchant account on the payment provider dashboard.
   defaultFeePercentage: 0.10,     // Esempio: 10% di commissione su ogni transazione
   supportedCurrencies: {
     fiat: ["EUR", "USD"],
@@ -146,8 +147,7 @@ export const PaymentModule: React.FC<{ onClose: () => void; balance: { eth: stri
   
   // Adyen Split & PAGO Commission Configurations
   const [commissionRate, setCommissionRate] = useState<number>(10); // Percentage split to platform, default 10% per PLATFORM_WALLET_CONFIG
-  const [adyenApiKey, setAdyenApiKey] = useState<string>('AQEU518...ADYN_SBX_342_L0_SECURE');
-  const [merchantAccountId, setMerchantAccountId] = useState<string>(PLATFORM_WALLET_CONFIG.accountId);
+  const [merchantAccountId, setMerchantAccountId] = useState<string>('');
   
   // Simulation Inputs
   const [simServiceType, setSimServiceType] = useState<'ride' | 'delivery' | 'aviation' | 'marine'>('ride');
@@ -311,10 +311,10 @@ export const PaymentModule: React.FC<{ onClose: () => void; balance: { eth: stri
         workerPayout: splitReport.distribution?.providerDestination.amountReceived.toFixed(decimals),
         workerName: assignedWorker,
         subAccount: subAccountCode,
-        status: 'SUCCESS_SPLIT_SETTLED',
+        status: 'SIMULATION_ONLY_NOT_SETTLED',
         gateway: splitReport.gateway,
         timestamp: new Date().toLocaleTimeString('pt-BR'),
-        mockTxHash: '0x' + Math.random().toString(16).substring(2, 10).toUpperCase() + '...SEC'
+        mockTxHash: 'SIMULATION_ONLY_NO_TRANSACTION_HASH'
       };
 
       setSimulationResult(splitReceipt);
@@ -325,53 +325,18 @@ export const PaymentModule: React.FC<{ onClose: () => void; balance: { eth: stri
         type: 'receive',
         amount: val.toFixed(decimals),
         asset: simCurrency.toUpperCase(),
-        status: 'confirmed',
+        status: 'demo',
         timestamp: new Date().toISOString(),
         address: subAccountCode,
-        hash: splitReceipt.mockTxHash,
-        gasPrice: isCrypto ? '18 Gwei' : 'N/A',
-        blockNumber: isCrypto ? '19,458,982' : 'N/A',
+        hash: 'SIMULATION_ONLY',
+        gasPrice: 'N/A',
+        blockNumber: 'N/A',
         commissionDetail: `Adyen split: ${commissionRate}% (${simCurrency.toUpperCase()} ${splitReceipt.platformDeduction}) a PAGO Platform / ${100 - commissionRate}% (${simCurrency.toUpperCase()} ${splitReceipt.workerPayout}) a ${assignedWorker}`
       };
 
       setTransactions(prev => [newTx, ...prev]);
 
-      // Push logs to database and terminal logs
-      try {
-        const dbRes = await fetch('/api/database');
-        let currentDb: any = {};
-        if (dbRes.ok) {
-          currentDb = await dbRes.json();
-        }
-
-        const logMessage = `ADYEN_SPLIT: [${splitReport.gateway}] Processed platform split. Total: ${val.toFixed(decimals)} ${simCurrency.toUpperCase()}. Rule: ${commissionRate}% Fee (${simCurrency.toUpperCase()} ${splitReceipt.platformDeduction} to ${splitReport.distribution?.platformDestination.destinationAccount}) & ${100 - commissionRate}% (${simCurrency.toUpperCase()} ${splitReceipt.workerPayout} to sub-account ${subAccountCode} / ${assignedWorker}). Status: ${splitReport.status}`;
-        
-        await fetch('/api/database/update', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            ...currentDb,
-            splitSettings: {
-              commissionRate,
-              merchantAccountId
-            },
-            terminalLogs: [
-              ...(currentDb.terminalLogs || []),
-              {
-                id: 'PAY-' + Date.now(),
-                type: 'SEC',
-                message: logMessage,
-                timestamp: new Date().toLocaleTimeString('pt-BR')
-              }
-            ]
-          })
-        });
-      } catch (err) {
-        console.error("Failed to commit split log in backend database:", err);
-      }
-
+      // This is a local calculation demo only. No provider API, funds, or ledger are contacted.
       setSimLoading(false);
     }, 1500);
   };
