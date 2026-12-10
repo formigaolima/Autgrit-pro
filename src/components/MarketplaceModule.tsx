@@ -133,20 +133,20 @@ export const MarketplaceModule: React.FC<{ onClose: () => void }> = ({ onClose }
               <div className="hidden md:block geometric-card bg-primary/5 border-primary/20 p-6 shadow-sm">
                 <Shield className="w-8 h-8 text-primary/30 mb-4" />
                 <p className="text-[10px] font-bold text-foreground mb-2 uppercase tracking-widest">AG_SEC_VERIFIED</p>
-                <p className="text-[8px] text-slate-500 leading-relaxed uppercase tracking-wider font-bold">All assets in this registry have undergone rigorous automated security validation.</p>
+                <p className="text-[8px] text-slate-500 leading-relaxed uppercase tracking-wider font-bold">Demo catalog only. Listings are not verified and no real marketplace backend is connected.</p>
               </div>
             </>
           ) : (
             <div className="space-y-4">
               <div className="geometric-card bg-slate-900 text-white p-5 border-primary/20 relative">
                 <p className="text-[8px] font-mono uppercase tracking-widest text-primary font-bold">STATO PROFILO</p>
-                <p className="text-xs font-heading font-bold uppercase mt-1">Venditore Certificato</p>
-                <p className="text-[8px] text-slate-400 uppercase mt-2 font-bold font-mono">ID: VEN_0X18A2</p>
+                <p className="text-xs font-heading font-bold uppercase mt-1">Profilo dimostrativo — non verificato</p>
+                <p className="text-[8px] text-slate-400 uppercase mt-2 font-bold font-mono">DEMO PROFILE — NOT VERIFIED</p>
               </div>
 
               <div className="p-4 bg-emerald-550/10 border border-emerald-500/20 rounded-xl space-y-1">
-                <p className="text-[8px] font-mono text-emerald-600 uppercase tracking-wider font-extrabold">Transazioni Completate</p>
-                <p className="text-xl font-mono text-emerald-600 font-extrabold">12.80 ETH</p>
+                <p className="text-[8px] font-mono text-emerald-600 uppercase tracking-wider font-extrabold">Volume dimostrativo — non reale</p>
+                <p className="text-xl font-mono text-emerald-600 font-extrabold">DEMO ONLY</p>
               </div>
             </div>
           )}
@@ -245,7 +245,7 @@ export const MarketplaceModule: React.FC<{ onClose: () => void }> = ({ onClose }
                     </div>
                     <div className="flex py-2 justify-between">
                       <span>Accordo Split Adyen:</span>
-                      <span className="text-emerald-650 font-bold font-mono">CONTRATTO_STIPULATO</span>
+                      <span className="text-emerald-650 font-bold font-mono">DEMO — NO CONTRACT</span>
                     </div>
                   </div>
                 </div>
