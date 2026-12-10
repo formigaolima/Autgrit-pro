@@ -71,7 +71,7 @@ export const ChatWidget: React.FC = () => {
         {
           id: 'welcome',
           sender: 'SYSTEM_AI',
-          text: 'Establishing secure communication channel... Authentication verified. How can I assist your operation today?',
+          text: 'Establishing secure communication channel... Chat service ready. Messages are sent to the configured server AI when available.',
           timestamp: new Date().toISOString(),
           isMe: false,
         },
@@ -97,63 +97,28 @@ export const ChatWidget: React.FC = () => {
 
     if (isSocketConnected && socketRef.current) {
       const messageData = {
-        sender: 'OPERATOR_PRO',
+        sender: 'USER',
         text: inputValue,
         socketId: socketRef.current.id,
       };
       socketRef.current.emit('message', messageData);
       setInputValue('');
     } else {
-      // Offline/Static fallback simulation
-      const textToSend = inputValue;
+      const textToSend = inputValue.trim();
       setInputValue('');
-
-      // 1. Immediately append user message
-      const userMsg: Message = {
+      setMessages((prev) => [...prev, {
         id: 'local-' + Date.now(),
-        sender: 'OPERATOR_PRO',
+        sender: 'USER',
         text: textToSend,
         timestamp: new Date().toISOString(),
         isMe: true,
-      };
-      setMessages((prev) => [...prev, userMsg]);
-
-      // 2. Simulate AI thinking/typing animation
-      setIsTyping(true);
-
-      setTimeout(() => {
-        setIsTyping(false);
-
-        const lowerText = textToSend.toLowerCase();
-        let aiText = "AUTGRIT_AI: Request received. Running local telemetry compilation... Local system cache reports full functional parameters.";
-
-        if (lowerText.includes('hardware') || lowerText.includes('server') || lowerText.includes('status')) {
-          aiText = "SYSTEM_STATUS: Central cluster is nominal. Memory mapping active. Access points are secure under SHA-512/RSA-4096 protocols.";
-        } else if (lowerText.includes('money') || lowerText.includes('wallet') || lowerText.includes('eth') || lowerText.includes('balance')) {
-          aiText = "VAULT_SYNCHRONIZER: Crypto ledger status is active. Real-time Ethereum consensus is synchronized at 0x71...F23A. System fee is set to standard 0.0012 ETH.";
-        } else if (lowerText.includes('ride') || lowerText.includes('taxi') || lowerText.includes('sober') || lowerText.includes('driver')) {
-          aiText = "GEOLOCATION_SYSTEM: GPS routing and topology map loaded. Nearest autonomous pilot/vehicle unit is within response proximity (estimated 4.2 minutes).";
-        } else if (lowerText.includes('help') || lowerText.includes('menu')) {
-          aiText = "GRID_HELP: Operational controls are bound to: #services (Core Node), #professional (Pro Network), #overview (Resource Logs). To trigger actions, access the interactive components in the dashboard.";
-        } else {
-          const defaults = [
-            "SYSTEM_AI: Request mapped. Real-time server sockets are offline (Local-Loopback Active). System operations are unaffected and fully secured.",
-            "AUTGRIT_AI: Command understood. Processing local data files... Everything is running stable locally.",
-            "GRID_COMMS: Checking decentralized blockchain registers... Local copy of ledger validated.",
-            "OPERATIONAL_LOG: Node access is active with Level-0 credentials. How else can I assist with local modules?"
-          ];
-          aiText = defaults[Math.floor(Math.random() * defaults.length)];
-        }
-
-        const aiMsg: Message = {
-          id: 'ai-local-' + Date.now(),
-          sender: 'SYSTEM_AI',
-          text: aiText,
-          timestamp: new Date().toISOString(),
-          isMe: false,
-        };
-        setMessages((prev) => [...prev, aiMsg]);
-      }, 1200);
+      }, {
+        id: 'offline-' + (Date.now() + 1),
+        sender: 'SYSTEM_AI',
+        text: 'Chat server is unavailable. No AI response was generated. Please try again when the server connection is restored.',
+        timestamp: new Date().toISOString(),
+        isMe: false,
+      }]);
     }
   };
 
