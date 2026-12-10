@@ -12,31 +12,60 @@ dotenv.config();
 const PORT = Number(process.env.PORT || 3000);
 const MAX_MESSAGE_LENGTH = 2_000;
 const MESSAGE_COOLDOWN_MS = 1_000;
-const DATABASE_UPDATE_KEYS = new Set([
-  "gpsLocation",
-  "lastServiceUnits",
-  "lastActiveServiceId",
-  "wallet",
-  "providerCompliance",
-  "receiverCompliance",
-]);
+const API_WINDOW_MS = 60_000;
+const API_MAX_REQUESTS = 30;
+const DATABASE_UPDATE_KEYS = new Set(["lastActiveServiceId", "lastServiceUnits"]);
+const apiRequests = new Map<string, { count: number; resetAt: number }>();
+
+function allowApiRequest(key: string) {
+  const now = Date.now();
+  const current = apiRequests.get(key);
+  if (!current || now >= current.resetAt) {
+    apiRequests.set(key, { count: 1, resetAt: now + API_WINDOW_MS });
+    return true;
+  }
+  if (current.count >= API_MAX_REQUESTS) return false;
+  current.count += 1;
+  return true;
+}
 
 function isAllowedOrigin(origin: string | undefined, allowedOrigins: Set<string>) {
-  // Requests from native clients and same-origin server-side calls may omit Origin.
-  if (!origin) return true;
+  // Browser-originated requests must match the explicit allowlist.
+  if (!origin) return false;
   return allowedOrigins.has(origin);
 }
 
 async function startServer() {
   const app = express();
   app.disable("x-powered-by");
-  app.use(express.json({ limit: "256kb" }));
+  app.use((req, res, next) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+    res.setHeader("X-Frame-Options", "DENY");
+    next();
+  });
+  app.use(express.json({ limit: "128kb" }));
 
   const configuredOrigins = (process.env.ALLOWED_ORIGINS || "http://localhost:3000,http://127.0.0.1:3000")
     .split(",")
     .map((origin) => origin.trim())
     .filter(Boolean);
   const allowedOrigins = new Set(configuredOrigins);
+
+  app.use("/api", (req, res, next) => {
+    const origin = req.headers.origin;
+    if (origin && !isAllowedOrigin(origin, allowedOrigins)) {
+      return res.status(403).json({ error: "Origin not allowed." });
+    }
+    if (req.method !== "GET" && !isAllowedOrigin(origin, allowedOrigins)) {
+      return res.status(403).json({ error: "A trusted browser origin is required." });
+    }
+    const key = req.ip || "unknown";
+    if (!allowApiRequest(key)) {
+      return res.status(429).json({ error: "Too many API requests. Please retry later." });
+    }
+    next();
+  });
 
   const httpServer = createServer(app);
   const io = new Server(httpServer, {
@@ -99,7 +128,7 @@ async function startServer() {
       aiBusy = true;
       try {
         const response = await ai.models.generateContent({
-          model: "gemini-3-flash-preview",
+          model: process.env.GEMINI_CHAT_MODEL || "gemini-3-flash-preview",
           contents: messageText,
           config: {
             systemInstruction: "You are the AUTGRIT System AI, a high-resilience automated control interface assistant. Your tone is technical, efficient, and concise. Assist with system status, protocol information, or general inquiries about the AUTGRIT Super App. Never claim that simulated features are real.",
@@ -157,7 +186,10 @@ async function startServer() {
 
   const writeDatabase = (data: unknown) => {
     try {
-      fs.writeFileSync(getDatabasePath(), JSON.stringify(data, null, 2), "utf-8");
+      const dbPath = getDatabasePath();
+      const temporaryPath = `${dbPath}.tmp`;
+      fs.writeFileSync(temporaryPath, JSON.stringify(data, null, 2), { encoding: "utf-8", mode: 0o600 });
+      fs.renameSync(temporaryPath, dbPath);
       return true;
     } catch (e) {
       console.error("Failed to write database:", e);
@@ -166,7 +198,14 @@ async function startServer() {
   };
 
   app.get("/api/database", (_req, res) => {
-    res.json(readDatabase());
+    const database = readDatabase();
+    // Never expose identity/compliance documents, precise GPS, or private provider data publicly.
+    res.setHeader("Cache-Control", "no-store");
+    res.json({
+      systemStats: database.systemStats || { load: "00.00%", uptime: "00:00:00", memory: "0.0" },
+      wallet: { eth: "0.00", isWalletConnected: false },
+      rideBooking: null,
+    });
   });
 
   app.post("/api/database/update", (req, res) => {
@@ -221,8 +260,10 @@ async function startServer() {
         !texts || typeof texts !== "object" || Array.isArray(texts)) {
       return res.status(400).json({ error: "Invalid targetLanguage or texts object." });
     }
-    if (Buffer.byteLength(JSON.stringify(texts), "utf8") > 40 * 1024) {
-      return res.status(413).json({ error: "Translation request is too large." });
+    if (Buffer.byteLength(JSON.stringify(texts), "utf8") > 20 * 1024 ||
+        Object.keys(texts).length > 250 ||
+        Object.values(texts).some((value) => typeof value !== "string" || value.length > 2_000)) {
+      return res.status(413).json({ error: "Translation request is too large or contains invalid values." });
     }
 
     if (!ai) {
@@ -237,7 +278,7 @@ ${JSON.stringify(texts, null, 2)}
 Return a JSON object with exactly the same keys. Translate values only. Return only JSON.`;
 
       const response = await ai.models.generateContent({
-        model: "gemini-3.5-flash",
+        model: process.env.GEMINI_TRANSLATION_MODEL || "gemini-3.5-flash",
         contents: prompt,
         config: {
           responseMimeType: "application/json",
@@ -248,6 +289,12 @@ Return a JSON object with exactly the same keys. Translate values only. Return o
       const parsed = JSON.parse((response.text || "{}").trim());
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
         throw new Error("Gemini returned an invalid translation object.");
+      }
+      const expectedKeys = Object.keys(texts);
+      const returnedKeys = Object.keys(parsed);
+      if (expectedKeys.length !== returnedKeys.length ||
+          expectedKeys.some((key) => typeof parsed[key] !== "string" || !(key in parsed))) {
+        throw new Error("Gemini translation keys do not match the requested dictionary.");
       }
       return res.json({ translated: parsed });
     } catch (error) {
