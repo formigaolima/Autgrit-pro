@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   ShieldCheck, 
@@ -47,41 +47,7 @@ export const ComplianceVerifier: React.FC<ComplianceVerifierProps> = ({
   const [saving, setSaving] = useState(false);
   const [savedData, setSavedData] = useState<any | null>(null);
 
-  // Load existing data from database
-  useEffect(() => {
-    const fetchExistingData = async () => {
-      try {
-        const res = await fetch('/api/database');
-        if (res.ok) {
-          const dbData = await res.json();
-          const key = role === 'provider' ? 'providerCompliance' : 'receiverCompliance';
-          if (dbData[key]) {
-            setSavedData(dbData[key]);
-            setFullName(dbData[key].fullName || '');
-            setDocNumber(dbData[key].docNumber || '');
-            setDocType(dbData[key].docType || 'CNH / Habilitação Padrão');
-            setHasVehicle(dbData[key].hasVehicle ?? true);
-            setInsuranceCompany(dbData[key].insuranceCompany || 'Porto Seguro / Allianz Global');
-            setInsurancePolicyNumber(dbData[key].insurancePolicyNumber || '');
-            setInsuranceCoverageType(dbData[key].insuranceCoverageType || 'Cobertura Total (RCF-V + Passageiros e Terceiros)');
-            setInsuranceExpiry(dbData[key].insuranceExpiry || '2027-12-31');
-            setUploadedFiles(dbData[key].uploadedFiles || []);
-            setTermsAccepted(dbData[key].termsAccepted || false);
-          } else {
-            setSavedData(null);
-            setFullName('');
-            setDocNumber('');
-            setInsurancePolicyNumber('');
-            setUploadedFiles([]);
-            setTermsAccepted(false);
-          }
-        }
-      } catch (err) {
-        console.error("Failed to load compliance data from DB:", err);
-      }
-    };
-    fetchExistingData();
-  }, [role]);
+  // No remote identity lookup in demo mode; all entered values stay in component memory.
 
   const handleDrag = (e: React.DragEvent) => {
     e.preventDefault();
@@ -153,52 +119,6 @@ export const ComplianceVerifier: React.FC<ComplianceVerifierProps> = ({
       // Demo only: never transmit identity documents or personal data to the unauthenticated demo API.
       setSavedData(registrationData);
       onRegistrationComplete(role, registrationData);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleDeleteData = async () => {
-    if (!confirm("Tem certeza que deseja revogar o registro de documentos sob lei de segurança? Isso removerá a credencial L0.")) return;
-    setSaving(true);
-    try {
-      const dbRes = await fetch('/api/database');
-      let currentDb: any = {};
-      if (dbRes.ok) {
-        currentDb = await dbRes.json();
-      }
-      const updateKey = role === 'provider' ? 'providerCompliance' : 'receiverCompliance';
-      
-      const { [updateKey]: removed, ...cleanedDb } = currentDb;
-
-      const res = await fetch('/api/database/update', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...cleanedDb,
-          [updateKey]: null,
-          terminalLogs: [
-            ...(currentDb.terminalLogs || []),
-            {
-              id: 'KYC-REVOKE-' + Date.now(),
-              type: 'WARN',
-              message: `SYS_REGISTRY: Compliance status revoked for ${role.toUpperCase()}. User cleared security credentials.`,
-              timestamp: new Date().toLocaleTimeString('pt-BR')
-            }
-          ]
-        })
-      });
-
-      if (res.ok) {
-        setSavedData(null);
-        setFullName('');
-        setDocNumber('');
-        setUploadedFiles([]);
-        setTermsAccepted(false);
-        onRegistrationComplete(role, null);
-      }
-    } catch (err) {
-      console.error("Failed to revoke database registration:", err);
     } finally {
       setSaving(false);
     }
@@ -318,12 +238,12 @@ export const ComplianceVerifier: React.FC<ComplianceVerifierProps> = ({
                     </>
                   )}
                   <div className="flex p-4 justify-between items-center bg-white">
-                    <span className="text-slate-400 uppercase font-bold">Status de Integridade:</span>
-                    <span className="text-emerald-600 font-bold uppercase">VERIFY_PASS_SECURE</span>
+                    <span className="text-slate-400 uppercase font-bold">Status da demonstração:</span>
+                    <span className="text-emerald-600 font-bold uppercase">DEMO_NOT_VERIFIED</span>
                   </div>
                   <div className="flex p-4 justify-between items-center bg-white">
-                    <span className="text-slate-400 uppercase font-bold">Testemunha Criptográfica:</span>
-                    <span className="text-primary font-bold uppercase">{savedData.witnessHash}</span>
+                    <span className="text-slate-400 uppercase font-bold">Verificação real:</span>
+                    <span className="text-primary font-bold uppercase">Não executada</span>
                   </div>
                   <div className="flex p-4 justify-between items-center bg-white">
                     <span className="text-slate-400 uppercase font-bold">Registrado em:</span>
@@ -334,7 +254,7 @@ export const ComplianceVerifier: React.FC<ComplianceVerifierProps> = ({
                     {savedData.uploadedFiles.map((file: string, idx: number) => (
                       <div key={idx} className="flex items-center gap-2 text-slate-600">
                         <FileText className="w-4 h-4 text-primary shrink-0" />
-                        <span className="text-[10px] break-all">{file} (Validado no Enclave)</span>
+                        <span className="text-[10px] break-all">{file} (selecionado localmente; não validado)</span>
                       </div>
                     ))}
                   </div>
@@ -343,18 +263,18 @@ export const ComplianceVerifier: React.FC<ComplianceVerifierProps> = ({
 
               <div className="flex gap-4 pt-4 border-t border-slate-100">
                 <Button
-                  onClick={handleDeleteData}
+                  onClick={() => { setSavedData(null); setFullName(''); setDocNumber(''); setUploadedFiles([]); setTermsAccepted(false); }}
                   disabled={saving}
                   variant="outline"
                   className="flex-1 h-11 uppercase font-mono tracking-widest text-[10px] font-bold border-red-200 text-red-500 hover:bg-red-50 hover:border-red-400 transition-colors"
                 >
-                  Revogar Registro
+                  Limpar dados desta demonstração
                 </Button>
                 <Button
                   onClick={onClose}
                   className="flex-1 h-11 bg-primary text-white uppercase font-mono tracking-widest text-[10px] font-bold shadow-md hover:bg-primary/95"
                 >
-                  Manter Credencial Ativa
+                  Fechar
                 </Button>
               </div>
             </motion.div>
@@ -509,7 +429,7 @@ export const ComplianceVerifier: React.FC<ComplianceVerifierProps> = ({
                 {/* File Upload Zone */}
                 <div>
                   <label className="block text-[9px] font-mono uppercase tracking-widest text-slate-400 mb-2 font-bold">
-                    Carregar Documento e Apólice de Seguro (.PDF, .JPG, .PNG)
+                    Selecionar arquivo para demonstração (.PDF, .JPG, .PNG)
                   </label>
                   
                   <div
@@ -535,7 +455,7 @@ export const ComplianceVerifier: React.FC<ComplianceVerifierProps> = ({
                         <div className="py-2 space-y-3 flex flex-col items-center justify-center">
                           <Loader2 className="w-8 h-8 text-primary animate-spin" />
                           <p className="text-[10px] font-mono uppercase tracking-widest text-primary font-bold">
-                            Criptografando arquivo... {uploadProgress}%
+                            Simulando seleção... {uploadProgress}%
                           </p>
                         </div>
                       ) : (
@@ -614,7 +534,7 @@ export const ComplianceVerifier: React.FC<ComplianceVerifierProps> = ({
                     <div className="flex items-center gap-2">
                       <Loader2 className="w-4 h-4 animate-spin" /> Registrando...
                     </div>
-                  ) : "Autenticar & Registrar L-0 com Seguro"}
+                  ) : "Salvar apenas nesta demonstração"}
                 </Button>
               </div>
             </form>
