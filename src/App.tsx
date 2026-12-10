@@ -1214,7 +1214,7 @@ export default function App() {
                        {['USD_TERMINAL', 'EUR_NETWORK', 'GBP_RELAY', 'JPY_TRANSIT'].map(f => (
                          <div key={f} className="flex justify-between p-3 bg-slate-50 border border-slate-50 rounded-lg group hover:border-primary/20 transition-all">
                             <span className="text-slate-500 font-bold">{f}</span>
-                            <span className="text-emerald-500 animate-pulse font-bold">LINKED</span>
+                            <span className="text-emerald-500 animate-pulse font-bold">DEMO_ONLY</span>
                          </div>
                        ))}
                     </div>
@@ -1225,7 +1225,7 @@ export default function App() {
                        {['BTC_MAINNET', 'ETH_CONSENSUS', 'SOL_UPSTREAM', 'USDT_VAULT'].map(c => (
                          <div key={c} className="flex justify-between p-3 bg-slate-50 border border-slate-50 rounded-lg group hover:border-primary/20 transition-all">
                             <span className="text-slate-500 font-bold">{c}</span>
-                            <span className="text-primary animate-pulse font-bold">ACTIVE</span>
+                            <span className="text-primary animate-pulse font-bold">NOT_CONNECTED</span>
                          </div>
                        ))}
                     </div>
