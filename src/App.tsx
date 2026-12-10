@@ -233,19 +233,8 @@ export default function App() {
       const serviceTitle = service.titleKey ? t(service.titleKey) : service.title;
       addAlert('operation', 'DEMO_UNITS_ONLY', 'Device location acquired. Nearby provider markers are simulated placeholders; no live provider network is connected yet.');
       
-      try {
-        await fetch('/api/database/update', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            gpsLocation: coords,
-            lastServiceUnits: units,
-            lastActiveServiceId: service.id
-          })
-        });
-      } catch (err) {
-        console.error("Failed to commit GPS alignment to DB:", err);
-      }
+      // GPS and simulated provider markers remain in local UI state only.
+      // Do not persist precise location or demo units in the unauthenticated JSON store.
     };
 
     const handleError = () => {
