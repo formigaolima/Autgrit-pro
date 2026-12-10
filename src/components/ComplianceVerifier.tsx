@@ -108,6 +108,7 @@ export const ComplianceVerifier: React.FC<ComplianceVerifierProps> = ({
     }
   };
 
+  // Demo-only progress animation. File bytes are not uploaded or verified.
   const simulateUpload = (fileName: string) => {
     setIsUploading(true);
     setUploadProgress(0);
@@ -144,46 +145,14 @@ export const ComplianceVerifier: React.FC<ComplianceVerifierProps> = ({
       insuranceExpiry: role === 'provider' ? insuranceExpiry : undefined,
       uploadedFiles,
       termsAccepted,
-      status: 'VERIFIED_LEVEL_0',
-      witnessHash: '0x' + Math.random().toString(16).substring(2, 10).toUpperCase() + '...SEC',
+      status: 'DEMO_NOT_VERIFIED',
       timestamp: new Date().toLocaleDateString('pt-BR') + ' ' + new Date().toLocaleTimeString('pt-BR')
     };
 
     try {
-      const dbRes = await fetch('/api/database');
-      let currentDb = {};
-      if (dbRes.ok) {
-        currentDb = await dbRes.json();
-      }
-
-      const updateKey = role === 'provider' ? 'providerCompliance' : 'receiverCompliance';
-      
-      const res = await fetch('/api/database/update', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          ...currentDb,
-          [updateKey]: registrationData,
-          terminalLogs: [
-            ...(currentDb as any).terminalLogs || [],
-            {
-              id: 'KYC-' + Date.now(),
-              type: 'SEC',
-              message: `SYS_REGISTRY: Compliance documents parsed successfully for ${role.toUpperCase()} (${fullName}). Seguro Veicular Obrigatório registrado. Status: SECURE_L0`,
-              timestamp: new Date().toLocaleTimeString('pt-BR')
-            }
-          ]
-        })
-      });
-
-      if (res.ok) {
-        setSavedData(registrationData);
-        onRegistrationComplete(role, registrationData);
-      }
-    } catch (err) {
-      console.error("Failed to post compliance database update:", err);
+      // Demo only: never transmit identity documents or personal data to the unauthenticated demo API.
+      setSavedData(registrationData);
+      onRegistrationComplete(role, registrationData);
     } finally {
       setSaving(false);
     }
