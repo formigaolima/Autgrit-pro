@@ -126,7 +126,9 @@ async function startServer() {
     }
     socket.data.guestSessionKey = key;
     next();
-  });\n\n  // Gemini Client initialization. Keep the API key exclusively on the server.
+  });
+
+  // Gemini Client initialization. Keep the API key exclusively on the server.
   let ai: GoogleGenAI | null = null;
   if (process.env.GEMINI_API_KEY) {
     try {
