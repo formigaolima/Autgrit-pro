@@ -6,6 +6,7 @@ import path from "path";
 import { GoogleGenAI } from "@google/genai";
 import dotenv from "dotenv";
 import fs from "fs";
+import crypto from "crypto";
 
 dotenv.config();
 
@@ -16,6 +17,21 @@ const API_WINDOW_MS = 60_000;
 const API_MAX_REQUESTS = 30;
 const DATABASE_UPDATE_KEYS = new Set(["lastActiveServiceId", "lastServiceUnits"]);
 const apiRequests = new Map<string, { count: number; resetAt: number }>();
+const GUEST_SESSION_TTL_MS = 30 * 60 * 1_000;
+type GuestSession = { id: string; expiresAt: number };
+const guestSessions = new Map<string, GuestSession>();
+
+function hashSessionToken(token: string) {
+  return crypto.createHash("sha256").update(token).digest("hex");
+}
+
+function createGuestSession() {
+  const token = crypto.randomBytes(32).toString("base64url");
+  const id = crypto.randomUUID();
+  const expiresAt = Date.now() + GUEST_SESSION_TTL_MS;
+  guestSessions.set(hashSessionToken(token), { id, expiresAt });
+  return { token, expiresAt };
+}
 
 function allowApiRequest(key: string) {
   const now = Date.now();
@@ -79,7 +95,7 @@ async function startServer() {
     maxHttpBufferSize: 64 * 1024,
   });
 
-  // Gemini Client initialization. Keep the API key exclusively on the server.
+  app.post("/api/session", (req, res) => {\n    // Guest sessions identify a temporary chat connection only; they grant no privileged role.\n    const { token, expiresAt } = createGuestSession();\n    res.setHeader("Cache-Control", "no-store");\n    return res.status(201).json({ token, expiresAt, role: "GUEST" });\n  });\n\n  io.use((socket, next) => {\n    const token = socket.handshake.auth?.token;\n    if (typeof token !== "string" || token.length < 40 || token.length > 100) {\n      return next(new Error("UNAUTHORIZED"));\n    }\n    const key = hashSessionToken(token);\n    const session = guestSessions.get(key);\n    if (!session || Date.now() >= session.expiresAt) {\n      if (session) guestSessions.delete(key);\n      return next(new Error("SESSION_EXPIRED"));\n    }\n    socket.data.guestSessionId = session.id;\n    next();\n  });\n\n  // Gemini Client initialization. Keep the API key exclusively on the server.
   let ai: GoogleGenAI | null = null;
   if (process.env.GEMINI_API_KEY) {
     try {
@@ -117,7 +133,7 @@ async function startServer() {
 
       socket.emit("message", {
         id: `${now}-${Math.random().toString(36).slice(2, 9)}`,
-        sender: "OPERATOR_PRO",
+        sender: "USER",
         text: messageText,
         timestamp: new Date(now).toISOString(),
         socketId: socket.id,
