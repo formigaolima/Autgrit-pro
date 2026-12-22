@@ -95,7 +95,27 @@ async function startServer() {
     maxHttpBufferSize: 64 * 1024,
   });
 
-  app.post("/api/session", (req, res) => {\n    // Guest sessions identify a temporary chat connection only; they grant no privileged role.\n    const { token, expiresAt } = createGuestSession();\n    res.setHeader("Cache-Control", "no-store");\n    return res.status(201).json({ token, expiresAt, role: "GUEST" });\n  });\n\n  io.use((socket, next) => {\n    const token = socket.handshake.auth?.token;\n    if (typeof token !== "string" || token.length < 40 || token.length > 100) {\n      return next(new Error("UNAUTHORIZED"));\n    }\n    const key = hashSessionToken(token);\n    const session = guestSessions.get(key);\n    if (!session || Date.now() >= session.expiresAt) {\n      if (session) guestSessions.delete(key);\n      return next(new Error("SESSION_EXPIRED"));\n    }\n    socket.data.guestSessionId = session.id;\n    next();\n  });\n\n  // Gemini Client initialization. Keep the API key exclusively on the server.
+  app.post("/api/session", (req, res) => {
+    // Guest sessions identify a temporary chat connection only; they grant no privileged role.
+    const { token, expiresAt } = createGuestSession();
+    res.setHeader("Cache-Control", "no-store");
+    return res.status(201).json({ token, expiresAt, role: "GUEST" });
+  });
+
+  io.use((socket, next) => {
+    const token = socket.handshake.auth?.token;
+    if (typeof token !== "string" || token.length < 40 || token.length > 100) {
+      return next(new Error("UNAUTHORIZED"));
+    }
+    const key = hashSessionToken(token);
+    const session = guestSessions.get(key);
+    if (!session || Date.now() >= session.expiresAt) {
+      if (session) guestSessions.delete(key);
+      return next(new Error("SESSION_EXPIRED"));
+    }
+    socket.data.guestSessionId = session.id;
+    next();
+  });\n\n  // Gemini Client initialization. Keep the API key exclusively on the server.
   let ai: GoogleGenAI | null = null;
   if (process.env.GEMINI_API_KEY) {
     try {
@@ -118,8 +138,8 @@ async function startServer() {
 
     socket.on("message", async (data: unknown) => {
       if (!data || typeof data !== "object") return;
-      const payload = data as { sender?: unknown; text?: unknown };
-      if (payload.sender !== "OPERATOR_PRO" || typeof payload.text !== "string") return;
+      const payload = data as { text?: unknown };
+      if (typeof payload.text !== "string") return;
 
       const messageText = payload.text.trim();
       if (!messageText || messageText.length > MAX_MESSAGE_LENGTH) return;
