@@ -114,6 +114,10 @@ async function startServer() {
   });
 
   io.use((socket, next) => {
+    const origin = socket.handshake.headers.origin;
+    if (!isAllowedOrigin(origin, allowedOrigins)) {
+      return next(new Error("ORIGIN_NOT_ALLOWED"));
+    }
     const token = socket.handshake.auth?.token;
     if (typeof token !== "string" || token.length < 40 || token.length > 100) {
       return next(new Error("UNAUTHORIZED"));
