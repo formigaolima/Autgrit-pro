@@ -26,9 +26,16 @@ function hashSessionToken(token: string) {
 }
 
 function createGuestSession() {
+  const now = Date.now();
+  for (const [key, session] of guestSessions) {
+    if (now >= session.expiresAt) guestSessions.delete(key);
+  }
+  if (guestSessions.size >= 10_000) {
+    throw new Error("Guest session capacity reached.");
+  }
   const token = crypto.randomBytes(32).toString("base64url");
   const id = crypto.randomUUID();
-  const expiresAt = Date.now() + GUEST_SESSION_TTL_MS;
+  const expiresAt = now + GUEST_SESSION_TTL_MS;
   guestSessions.set(hashSessionToken(token), { id, expiresAt });
   return { token, expiresAt };
 }
@@ -95,11 +102,15 @@ async function startServer() {
     maxHttpBufferSize: 64 * 1024,
   });
 
-  app.post("/api/session", (req, res) => {
+  app.post("/api/session", (_req, res) => {
     // Guest sessions identify a temporary chat connection only; they grant no privileged role.
-    const { token, expiresAt } = createGuestSession();
-    res.setHeader("Cache-Control", "no-store");
-    return res.status(201).json({ token, expiresAt, role: "GUEST" });
+    try {
+      const { token, expiresAt } = createGuestSession();
+      res.setHeader("Cache-Control", "no-store");
+      return res.status(201).json({ token, expiresAt, role: "GUEST" });
+    } catch {
+      return res.status(503).json({ error: "Guest chat capacity is temporarily unavailable." });
+    }
   });
 
   io.use((socket, next) => {
