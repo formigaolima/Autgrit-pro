@@ -6,6 +6,7 @@ import path from "path";
 import { GoogleGenAI } from "@google/genai";
 import dotenv from "dotenv";
 import fs from "fs";
+import crypto from "crypto";
 
 dotenv.config();
 
@@ -16,6 +17,28 @@ const API_WINDOW_MS = 60_000;
 const API_MAX_REQUESTS = 30;
 const DATABASE_UPDATE_KEYS = new Set(["lastActiveServiceId", "lastServiceUnits"]);
 const apiRequests = new Map<string, { count: number; resetAt: number }>();
+const GUEST_SESSION_TTL_MS = 30 * 60 * 1_000;
+type GuestSession = { id: string; expiresAt: number };
+const guestSessions = new Map<string, GuestSession>();
+
+function hashSessionToken(token: string) {
+  return crypto.createHash("sha256").update(token).digest("hex");
+}
+
+function createGuestSession() {
+  const now = Date.now();
+  for (const [key, session] of guestSessions) {
+    if (now >= session.expiresAt) guestSessions.delete(key);
+  }
+  if (guestSessions.size >= 10_000) {
+    throw new Error("Guest session capacity reached.");
+  }
+  const token = crypto.randomBytes(32).toString("base64url");
+  const id = crypto.randomUUID();
+  const expiresAt = now + GUEST_SESSION_TTL_MS;
+  guestSessions.set(hashSessionToken(token), { id, expiresAt });
+  return { token, expiresAt };
+}
 
 function allowApiRequest(key: string) {
   const now = Date.now();
@@ -79,6 +102,36 @@ async function startServer() {
     maxHttpBufferSize: 64 * 1024,
   });
 
+  app.post("/api/session", (_req, res) => {
+    // Guest sessions identify a temporary chat connection only; they grant no privileged role.
+    try {
+      const { token, expiresAt } = createGuestSession();
+      res.setHeader("Cache-Control", "no-store");
+      return res.status(201).json({ token, expiresAt, role: "GUEST" });
+    } catch {
+      return res.status(503).json({ error: "Guest chat capacity is temporarily unavailable." });
+    }
+  });
+
+  io.use((socket, next) => {
+    const origin = socket.handshake.headers.origin;
+    if (!isAllowedOrigin(origin, allowedOrigins)) {
+      return next(new Error("ORIGIN_NOT_ALLOWED"));
+    }
+    const token = socket.handshake.auth?.token;
+    if (typeof token !== "string" || token.length < 40 || token.length > 100) {
+      return next(new Error("UNAUTHORIZED"));
+    }
+    const key = hashSessionToken(token);
+    const session = guestSessions.get(key);
+    if (!session || Date.now() >= session.expiresAt) {
+      if (session) guestSessions.delete(key);
+      return next(new Error("SESSION_EXPIRED"));
+    }
+    socket.data.guestSessionKey = key;
+    next();
+  });
+
   // Gemini Client initialization. Keep the API key exclusively on the server.
   let ai: GoogleGenAI | null = null;
   if (process.env.GEMINI_API_KEY) {
@@ -101,9 +154,16 @@ async function startServer() {
     let aiBusy = false;
 
     socket.on("message", async (data: unknown) => {
+      const sessionKey = socket.data.guestSessionKey as string;
+      const activeSession = guestSessions.get(sessionKey);
+      if (!activeSession || Date.now() >= activeSession.expiresAt) {
+        socket.emit("message_error", { code: "SESSION_EXPIRED", message: "Your guest session has expired. Reconnect to continue." });
+        socket.disconnect(true);
+        return;
+      }
       if (!data || typeof data !== "object") return;
-      const payload = data as { sender?: unknown; text?: unknown };
-      if (payload.sender !== "OPERATOR_PRO" || typeof payload.text !== "string") return;
+      const payload = data as { text?: unknown };
+      if (typeof payload.text !== "string") return;
 
       const messageText = payload.text.trim();
       if (!messageText || messageText.length > MAX_MESSAGE_LENGTH) return;
@@ -117,7 +177,7 @@ async function startServer() {
 
       socket.emit("message", {
         id: `${now}-${Math.random().toString(36).slice(2, 9)}`,
-        sender: "OPERATOR_PRO",
+        sender: "USER",
         text: messageText,
         timestamp: new Date(now).toISOString(),
         socketId: socket.id,
