@@ -113,7 +113,7 @@ async function startServer() {
       if (session) guestSessions.delete(key);
       return next(new Error("SESSION_EXPIRED"));
     }
-    socket.data.guestSessionId = session.id;
+    socket.data.guestSessionKey = key;
     next();
   });\n\n  // Gemini Client initialization. Keep the API key exclusively on the server.
   let ai: GoogleGenAI | null = null;
@@ -137,6 +137,13 @@ async function startServer() {
     let aiBusy = false;
 
     socket.on("message", async (data: unknown) => {
+      const sessionKey = socket.data.guestSessionKey as string;
+      const activeSession = guestSessions.get(sessionKey);
+      if (!activeSession || Date.now() >= activeSession.expiresAt) {
+        socket.emit("message_error", { code: "SESSION_EXPIRED", message: "Your guest session has expired. Reconnect to continue." });
+        socket.disconnect(true);
+        return;
+      }
       if (!data || typeof data !== "object") return;
       const payload = data as { text?: unknown };
       if (typeof payload.text !== "string") return;
