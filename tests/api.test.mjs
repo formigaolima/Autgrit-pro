@@ -127,6 +127,7 @@ function connectGuest(token) {
     const socket = createSocket(baseUrl, {
       transports: ["websocket"],
       auth: token ? { token } : {},
+      extraHeaders: { Origin: allowedOrigin },
       timeout: 3_000,
       reconnection: false,
     });
