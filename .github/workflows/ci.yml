@@ -9,6 +9,7 @@ on:
   pull_request:
     branches:
       - main
+      - audit/fix-autgrit-human-os
 
 permissions:
   contents: read
