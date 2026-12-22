@@ -22,66 +22,74 @@ export const ChatWidget: React.FC = () => {
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const isVercel = typeof window !== 'undefined' && (
-      window.location.hostname.includes('vercel') || 
-      window.location.hostname.includes('github.io')
-    );
-
+    let disposed = false;
     let socket: Socket | null = null;
 
-    if (!isVercel) {
-      // Initializing Socket.io connection with ONLY 'websocket' transport to
-      // completely prevent continuous 404 polling requests on platforms like Vercel.
-      socket = io({
-        transports: ['websocket'],
-        reconnectionAttempts: 1,
-        timeout: 3000,
-        autoConnect: true,
-      });
-      socketRef.current = socket;
-
-      socket.on('connect', () => {
-        setIsSocketConnected(true);
-      });
-
-      socket.on('disconnect', () => {
-        setIsSocketConnected(false);
-      });
-
-      socket.on('connect_error', () => {
-        setIsSocketConnected(false);
-      });
-
-      socket.on('message', (data: any) => {
-        setMessages((prev) => [
-          ...prev,
-          {
-            ...data,
-            isMe: data.socketId === socket?.id,
-          },
-        ]);
-      });
-    } else {
-      console.log('Static host environment detected (Vercel). Commencing stable local simulated telemetry.');
-    }
-
-    // Welcome message
-    setTimeout(() => {
-      setMessages([
+    const addSystemMessage = (text: string) => {
+      setMessages((prev) => [
+        ...prev,
         {
-          id: 'welcome',
+          id: `system-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
           sender: 'SYSTEM_AI',
-          text: 'Demo communication channel initialized. This chat is not authenticated and does not have access to live system telemetry.',
+          text,
           timestamp: new Date().toISOString(),
           isMe: false,
         },
       ]);
-    }, 1000);
+    };
+
+    const initializeSecureChat = async () => {
+      try {
+        const response = await fetch('/api/session', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{}',
+          cache: 'no-store',
+        });
+        if (!response.ok) throw new Error('Secure guest session is unavailable.');
+        const session = await response.json();
+        if (typeof session.token !== 'string') throw new Error('Invalid session response.');
+        if (disposed) return;
+
+        socket = io({
+          transports: ['websocket'],
+          reconnectionAttempts: 2,
+          timeout: 5000,
+          autoConnect: true,
+          auth: { token: session.token },
+        });
+        socketRef.current = socket;
+
+        socket.on('connect', () => setIsSocketConnected(true));
+        socket.on('disconnect', () => setIsSocketConnected(false));
+        socket.on('connect_error', () => {
+          setIsSocketConnected(false);
+          addSystemMessage('Secure chat connection failed. Please refresh and try again.');
+        });
+        socket.on('message', (data: any) => {
+          setMessages((prev) => [
+            ...prev,
+            { ...data, isMe: data.socketId === socket?.id },
+          ]);
+        });
+        socket.on('message_error', (data: any) => {
+          addSystemMessage(data?.message || 'Message temporarily blocked. Please wait.');
+        });
+      } catch {
+        if (!disposed) {
+          setIsSocketConnected(false);
+          addSystemMessage('Chat service is unavailable. No simulated response is being generated.');
+        }
+      }
+    };
+
+    addSystemMessage('Temporary guest session requested. This session does not authenticate an account or grant operator privileges.');
+    void initializeSecureChat();
 
     return () => {
-      if (socket) {
-        socket.disconnect();
-      }
+      disposed = true;
+      socket?.disconnect();
+      socketRef.current = null;
     };
   }, []);
 
@@ -93,68 +101,25 @@ export const ChatWidget: React.FC = () => {
 
   const handleSendMessage = (e?: React.FormEvent) => {
     e?.preventDefault();
-    if (!inputValue.trim()) return;
+    const text = inputValue.trim();
+    if (!text) return;
 
-    if (isSocketConnected && socketRef.current) {
-      const messageData = {
-        sender: 'OPERATOR_PRO',
-        text: inputValue,
-        socketId: socketRef.current.id,
-      };
-      socketRef.current.emit('message', messageData);
-      setInputValue('');
-    } else {
-      // Offline/Static fallback simulation
-      const textToSend = inputValue;
-      setInputValue('');
-
-      // 1. Immediately append user message
-      const userMsg: Message = {
-        id: 'local-' + Date.now(),
-        sender: 'OPERATOR_PRO',
-        text: textToSend,
-        timestamp: new Date().toISOString(),
-        isMe: true,
-      };
-      setMessages((prev) => [...prev, userMsg]);
-
-      // 2. Simulate AI thinking/typing animation
-      setIsTyping(true);
-
-      setTimeout(() => {
-        setIsTyping(false);
-
-        const lowerText = textToSend.toLowerCase();
-        let aiText = "AUTGRIT_AI DEMO: Request received. This response is simulated and is not connected to live system telemetry.";
-
-        if (lowerText.includes('hardware') || lowerText.includes('server') || lowerText.includes('status')) {
-          aiText = "SYSTEM_STATUS DEMO: No live cluster, memory, or security telemetry is connected in this preview.";
-        } else if (lowerText.includes('money') || lowerText.includes('wallet') || lowerText.includes('eth') || lowerText.includes('balance')) {
-          aiText = "VAULT DEMO: No wallet is connected and no blockchain balance or transaction has been verified.";
-        } else if (lowerText.includes('ride') || lowerText.includes('taxi') || lowerText.includes('sober') || lowerText.includes('driver')) {
-          aiText = "GEOLOCATION DEMO: Live provider availability and arrival times are not connected in this preview.";
-        } else if (lowerText.includes('help') || lowerText.includes('menu')) {
-          aiText = "GRID_HELP: Operational controls are bound to: #services (Core Node), #professional (Pro Network), #overview (Resource Logs). To trigger actions, access the interactive components in the dashboard.";
-        } else {
-          const defaults = [
-            "SYSTEM_AI DEMO: Request received. This preview does not verify server security or operational status.",
-            "AUTGRIT_AI DEMO: Command received. No live operational data has been checked.",
-            "GRID_COMMS DEMO: Blockchain registers are not connected or validated.",
-            "OPERATIONAL_LOG DEMO: No authenticated node session is active. How else can I help with this preview?"
-          ];
-          aiText = defaults[Math.floor(Math.random() * defaults.length)];
-        }
-
-        const aiMsg: Message = {
-          id: 'ai-local-' + Date.now(),
+    if (!isSocketConnected || !socketRef.current) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: 'connection-' + Date.now(),
           sender: 'SYSTEM_AI',
-          text: aiText,
+          text: 'Message not sent: secure chat is not connected. Please wait or refresh.',
           timestamp: new Date().toISOString(),
           isMe: false,
-        };
-        setMessages((prev) => [...prev, aiMsg]);
-      }, 1200);
+        },
+      ]);
+      return;
     }
+
+    socketRef.current.emit('message', { text });
+    setInputValue('');
   };
 
   return (
@@ -179,7 +144,7 @@ export const ChatWidget: React.FC = () => {
                   <h3 className="text-[10px] font-bold text-foreground uppercase tracking-widest m-0">Grid_Comms_Link</h3>
                   <div className="flex items-center gap-1.5">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                    <span className="text-[8px] text-slate-400 uppercase tracking-tighter">DEMO • NOT AUTHENTICATED</span>
+                    <span className="text-[8px] text-slate-400 uppercase tracking-tighter">GUEST SESSION • NO OPERATOR ACCESS</span>
                   </div>
                 </div>
               </div>
