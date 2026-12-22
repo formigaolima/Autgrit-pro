@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - audit/fix-autgrit-human-os
+      - feature/human-os-secure-chat-v1
   pull_request:
     branches:
       - main
